@@ -18,6 +18,7 @@ import funkin.modding.module.ModuleHandler;
 import funkin.data.character.CharacterData.CharacterDataParser;
 import funkin.save.Save;
 import funkin.util.FileUtil;
+import funkin.util.VersionUtil;
 import funkin.util.macro.ClassMacro;
 import polymod.backends.PolymodAssets.PolymodAssetType;
 import polymod.format.ParseRules.TextFileFormat;
@@ -29,6 +30,15 @@ import polymod.Polymod;
 @:nullSafety
 class PolymodHandler
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  /** Older builds loaded mods by ID; mod IDs and folder names were the same thing there. */
+  @:deprecated('Use loadModsByDir() instead.')
+  public static function loadModsById(ids:Array<String>):Void
+    loadModsByDir(ids);
+
   /**
    * The API version for the current version of the game. Since 0.5.0, we've just made this the game version!
    * Minor updates rarely impact mods but major versions sometimes do.
@@ -47,6 +57,21 @@ class PolymodHandler
    * while preventing mods made for future versions from being installed.
    */
   public static final API_VERSION_RULE:String = '>=0.8.0 <0.9.0';
+
+  /**
+   * Mods whose `api_version` matches this rule were built for an older game version.
+   * They are still loaded (backwards compatibility), with import aliases and data fallbacks
+   * smoothing over the API changes, but they're tracked in `loadedLegacyModIds` and logged.
+   *
+   * `0.1.0` was the API version every mod used before 0.5.0 switched it to the game version.
+   */
+  public static final LEGACY_API_VERSION_RULE:String = '>=0.1.0 <0.8.0';
+
+  /**
+   * The rule actually handed to Polymod: native mods plus legacy mods.
+   * Mods made for FUTURE game versions are still rejected, since we can't know what they expect.
+   */
+  public static final COMPATIBLE_API_VERSION_RULE:String = '>=0.1.0 <0.9.0';
 
   /**
    * Where relative to the executable that mods are located.
@@ -79,8 +104,42 @@ class PolymodHandler
    */
   public static var loadedModIds:Array<String> = [];
 
+  /**
+   * IDs of loaded mods that were built for an older game version (see `LEGACY_API_VERSION_RULE`).
+   */
+  public static var loadedLegacyModIds:Array<String> = [];
+
+  /**
+   * Whether a mod was built against an older modding API than this game version's.
+   * @param mod The mod's metadata.
+   * @return `true` if the mod is loaded through the backwards compatibility layer.
+   */
+  public static function isLegacyMod(mod:ModMetadata):Bool
+  {
+    if (mod.apiVersion == null) return false;
+    return !VersionUtil.validateVersion(mod.apiVersion, API_VERSION_RULE);
+  }
+
   // Use SysZipFileSystem on native and MemoryZipFilesystem on web.
   static var modFileSystem:Null<ZipFileSystem> = null;
+
+  /**
+   * Where mods are installed, relative to the working directory.
+   */
+  public static var modFolder(get, never):String;
+
+  static function get_modFolder():String
+    return MOD_FOLDER;
+
+  /**
+   * Reload all mods after the mods folder changed on disk (e.g. a mod was just installed).
+   * Rebuilds the file system so new `.zip` mods placed directly in the mods folder are found too.
+   */
+  public static function reloadModsFromDisk():Void
+  {
+    modFileSystem = null;
+    forceReloadAssets();
+  }
 
   /**
    * If the mods folder doesn't exist, create it.
@@ -157,7 +216,7 @@ class PolymodHandler
       // Framework being used to load assets.
       framework: OPENFL,
       // The current version of our API.
-      apiVersionRule: API_VERSION_RULE,
+      apiVersionRule: COMPATIBLE_API_VERSION_RULE,
       // Call this function any time an error occurs.
       errorCallback: PolymodErrorHandler.onPolymodError,
       // Enforce semantic version patterns for each mod.
@@ -200,11 +259,19 @@ class PolymodHandler
 
     loadedModIds = [];
     loadedModDirs = [];
-    for (mod in loadedModList)
+    loadedLegacyModIds = [];
+    for (mod in loadedModList ?? [])
     {
       trace(' * ${mod.title} v${mod.modVersion} [${mod.id}]');
       loadedModDirs.push(mod.dirName);
       loadedModIds.push(mod.id);
+
+      if (isLegacyMod(mod))
+      {
+        loadedLegacyModIds.push(mod.id);
+        trace(' WARNING '.warning()
+          + ' Mod "${mod.id}" was built for API version ${mod.apiVersion} (current: ${API_VERSION_RULE}). Loading in backwards compatibility mode; some features may not work.');
+      }
     }
 
     #if FEATURE_DEBUG_FUNCTIONS
@@ -274,22 +341,7 @@ class PolymodHandler
     Polymod.addImportAlias('lime.utils.Assets', funkin.Assets);
     Polymod.addImportAlias('openfl.utils.Assets', funkin.Assets);
 
-    // Backward compatibility for certain scripted classes outside `funkin.modding.base`.
-    Polymod.addImportAlias('funkin.modding.base.ScriptedFunkinSprite', funkin.graphics.ScriptedFunkinSprite);
-    Polymod.addImportAlias('funkin.modding.base.ScriptedMusicBeatState', funkin.ui.ScriptedMusicBeatState);
-    Polymod.addImportAlias('funkin.modding.base.ScriptedMusicBeatSubState', funkin.ui.ScriptedMusicBeatSubState);
-
-    // Backward compatibility for some classes that moved.
-    Polymod.addImportAlias('funkin.data.dialogue.conversation.ConversationRegistry', funkin.data.dialogue.ConversationRegistry);
-    Polymod.addImportAlias('funkin.data.dialogue.dialoguebox.DialogueBoxRegistry', funkin.data.dialogue.DialogueBoxRegistry);
-    Polymod.addImportAlias('funkin.data.dialogue.speaker.SpeakerRegistry', funkin.data.dialogue.SpeakerRegistry);
-    Polymod.addImportAlias('funkin.play.character.CharacterDataParser', funkin.data.character.CharacterData.CharacterDataParser);
-    Polymod.addImportAlias('funkin.play.character.CharacterData.CharacterDataParser', funkin.data.character.CharacterData.CharacterDataParser);
-
-    // `FlxAtlasSprite` was merged into `FunkinSprite` and then removed.
-    // We add the import alias here so mods don't error out as much.
-    Polymod.addImportAlias('funkin.graphics.adobeanimate.FlxAtlasSprite', funkin.graphics.FunkinSprite);
-    Polymod.addImportAlias('funkin.modding.base.ScriptedFlxAtlasSprite', funkin.graphics.ScriptedFunkinSprite);
+    buildLegacyImportAliases();
 
     // `funkin.util.FileUtil` has unrestricted access to the file system.
     Polymod.addImportAlias('funkin.util.FileUtil', funkin.util.FileUtilSandboxed);
@@ -470,8 +522,64 @@ class PolymodHandler
     Polymod.blacklistImport('funkin.external.android.DataFolderUtil');
     Polymod.blacklistImport('funkin.external.android.JNIUtil');
 
+    // The mod installer writes into the mods folder and moves existing mods around.
+    Polymod.blacklistImport('funkin.modding.ModInstaller');
+    Polymod.blacklistImport('funkin.modding.ModInstallFlow');
+    Polymod.blacklistImport('funkin.external.android.ModPickerUtil');
+
     // Blacklists accessing the interp for polymod hscript
     Polymod.blacklistInstanceFields(polymod.hscript._internal.PolymodScriptClass.PolymodScriptClass, ['_interp']);
+  }
+
+  /**
+   * Import aliases that keep scripts written for older game versions (0.3.x - 0.7.x) working.
+   * Every entry maps a class path that existed in a past release to where it lives now,
+   * or to a small stand-in in `funkin.modding.compat` if the class was removed.
+   *
+   * When moving or removing a class that scripts may import, add its old path here.
+   */
+  static function buildLegacyImportAliases():Void
+  {
+    // Classes formerly in `funkin.modding.base` (moved in 0.6.x).
+    Polymod.addImportAlias('funkin.modding.base.ScriptedFunkinSprite', funkin.graphics.ScriptedFunkinSprite);
+    Polymod.addImportAlias('funkin.modding.base.ScriptedMusicBeatState', funkin.ui.ScriptedMusicBeatState);
+    Polymod.addImportAlias('funkin.modding.base.ScriptedMusicBeatSubState', funkin.ui.ScriptedMusicBeatSubState);
+
+    // Dialogue data was flattened out of per-type sub-packages.
+    Polymod.addImportAlias('funkin.data.dialogue.conversation.ConversationRegistry', funkin.data.dialogue.ConversationRegistry);
+    Polymod.addImportAlias('funkin.data.dialogue.dialoguebox.DialogueBoxRegistry', funkin.data.dialogue.DialogueBoxRegistry);
+    Polymod.addImportAlias('funkin.data.dialogue.speaker.SpeakerRegistry', funkin.data.dialogue.SpeakerRegistry);
+
+    // Character data moved from `funkin.play.character` to `funkin.data.character`.
+    Polymod.addImportAlias('funkin.play.character.CharacterDataParser', funkin.data.character.CharacterData.CharacterDataParser);
+    Polymod.addImportAlias('funkin.play.character.CharacterData.CharacterDataParser', funkin.data.character.CharacterData.CharacterDataParser);
+
+    // `FlxAtlasSprite` was merged into `FunkinSprite` and then removed.
+    Polymod.addImportAlias('funkin.graphics.adobeanimate.FlxAtlasSprite', funkin.graphics.FunkinSprite);
+    Polymod.addImportAlias('funkin.modding.base.ScriptedFlxAtlasSprite', funkin.graphics.ScriptedFunkinSprite);
+
+    // `FlxFilteredSprite` was removed when `FunkinSprite` gained `filters`.
+    Polymod.addImportAlias('funkin.graphics.FlxFilteredSprite', funkin.graphics.FunkinSprite);
+
+    // Stickers got their own package.
+    Polymod.addImportAlias('funkin.ui.transition.StickerSubState', funkin.ui.transition.stickers.StickerSubState);
+
+    // `FreeplayDJ` was split into render-type specific classes sharing `BaseFreeplayDJ`.
+    Polymod.addImportAlias('funkin.ui.freeplay.FreeplayDJ', funkin.ui.freeplay.dj.BaseFreeplayDJ);
+
+    // Helpers removed once Polymod could handle the underlying types itself.
+    Polymod.addImportAlias('funkin.util.FlxColorUtil', funkin.modding.compat.LegacyFlxColorUtil);
+    Polymod.addImportAlias('funkin.util.AbstractUtil', funkin.modding.compat.LegacyAbstractUtil);
+
+    #if hxvlc
+    // Videos: hxvlc 2.3 added an `instance` constructor parameter in front of `x`/`smoothing`,
+    // and game versions before 0.6.0 used hxCodec instead of hxvlc.
+    Polymod.addImportAlias('hxvlc.flixel.FlxVideoSprite', funkin.modding.compat.LegacyVideo.LegacyFlxVideoSprite);
+    Polymod.addImportAlias('hxvlc.flixel.FlxVideo', funkin.modding.compat.LegacyVideo.LegacyFlxVideo);
+    Polymod.addImportAlias('hxcodec.flixel.FlxVideoSprite', funkin.modding.compat.LegacyVideo.LegacyHxCodecVideoSprite);
+    Polymod.addImportAlias('hxcodec.flixel.FlxVideo', funkin.modding.compat.LegacyVideo.LegacyHxCodecVideo);
+    Polymod.addImportAlias('hxcodec.openfl.Video', funkin.modding.compat.LegacyVideo.LegacyHxCodecVideo);
+    #end
   }
 
   /**
@@ -537,7 +645,7 @@ class PolymodHandler
 
     var modMetadata:Array<ModMetadata> = Polymod.scan({
       modRoot: MOD_FOLDER,
-      apiVersionRule: API_VERSION_RULE,
+      apiVersionRule: COMPATIBLE_API_VERSION_RULE,
       fileSystem: modFileSystem,
       errorCallback: PolymodErrorHandler.onPolymodError
     });
@@ -592,6 +700,99 @@ class PolymodHandler
    */
   public static function forceReloadAssets():Void
   {
+    // While mods are suspended (LAN multiplayer), a reload must not bring them back.
+    reloadAssets(!modsSuspended);
+  }
+
+  /**
+   * Whether mods are switched off for LAN multiplayer, so both players run the same base game.
+   * See `suspendMods()` and `resumeMods()`.
+   */
+  public static var modsSuspended(default, null):Bool = false;
+
+  /**
+   * Switch every mod off until `resumeMods()`: mod songs, characters, stages, scripts,
+   * and any base-game assets mods replaced (including textures already cached in memory).
+   * @return `true` if mods were actually unloaded (callers may want to restart menu music, for example).
+   */
+  public static function suspendMods():Bool
+  {
+    if (modsSuspended) return false;
+    modsSuspended = true;
+    if (loadedModIds.length == 0) return false;
+
+    trace(' MODS '.warning() + ' Suspending ${loadedModIds.length} mod(s) for multiplayer.');
+    var replacedImages:Array<String> = Polymod.listModFiles(PolymodAssetType.IMAGE);
+    reloadAssets(false);
+    refreshCachedGraphics(replacedImages);
+    return true;
+  }
+
+  /**
+   * Switch mods back on after `suspendMods()`. Also picks up mods installed in the meantime.
+   * @return `true` if mods were reloaded.
+   */
+  public static function resumeMods():Bool
+  {
+    if (!modsSuspended) return false;
+    modsSuspended = false;
+    if (getAllMods().length == 0) return false;
+
+    trace(' MODS '.warning() + ' Resuming mods after multiplayer.');
+    reloadAssets(true);
+    refreshCachedGraphics(Polymod.listModFiles(PolymodAssetType.IMAGE));
+    return true;
+  }
+
+  /**
+   * Textures loaded earlier stay in Flixel's cache (some for the whole session, like note skins and UI),
+   * so a reload alone would keep showing the old versions. Swap the pixels of every cached graphic
+   * whose file a mod replaces for whatever the asset system serves now. Done in place, so sprites
+   * already using those graphics keep working.
+   * @param replacedFiles Mod file IDs (as `Polymod.listModFiles` returns them), e.g. `shared/images/notes.png`.
+   */
+  static function refreshCachedGraphics(replacedFiles:Array<String>):Void
+  {
+    if (replacedFiles.length == 0) return;
+
+    @:privateAccess
+    var cache:Null<Map<String, flixel.graphics.FlxGraphic>> = FlxG.bitmap._cache;
+    if (cache == null) return;
+
+    var refreshed:Int = 0;
+    for (key => graphic in cache)
+    {
+      if (graphic == null) continue;
+      // Cache keys can carry a library prefix, like `shared:assets/shared/images/notes.png`.
+      var path:String = key.indexOf(':') >= 0 ? key.substr(key.indexOf(':') + 1) : key;
+      for (file in replacedFiles)
+      {
+        if (path != file && !path.endsWith('/' + file)) continue;
+        try
+        {
+          var fresh:Null<openfl.display.BitmapData> = openfl.utils.Assets.getBitmapData(key, false);
+          if (fresh != null)
+          {
+            graphic.bitmap = fresh;
+            refreshed++;
+          }
+        }
+        catch (e)
+        {
+          trace('Could not refresh cached graphic $key: $e');
+        }
+        break;
+      }
+    }
+    trace('Refreshed $refreshed cached graphic(s) that mods replace.');
+  }
+
+  /**
+   * Reload Polymod and every registry.
+   * @param withMods Load all installed mods, or none.
+   */
+  static function reloadAssets(withMods:Bool):Void
+  {
     // Forcibly clear scripts so that scripts can be edited.
     ModuleHandler.clearModuleCache();
     Polymod.clearScripts();
@@ -599,7 +800,13 @@ class PolymodHandler
     // Forcibly reload Polymod so it finds any new files.
     // This will also register all scripts.
     // TODO: Replace this with loadEnabledMods().
-    funkin.modding.PolymodHandler.loadAllMods();
+    if (withMods) funkin.modding.PolymodHandler.loadAllMods();
+    else
+      funkin.modding.PolymodHandler.loadNoMods();
+
+    // Drop cached file contents (sounds, data) so nothing from the previous mod set is served again.
+    Polymod.clearCache();
+    openfl.utils.Assets.cache.clear();
 
     // Reload everything that is cached.
     // Currently this freezes the game for a second but I guess that's tolerable?

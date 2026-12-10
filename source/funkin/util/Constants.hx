@@ -10,6 +10,21 @@ import lime.app.Application;
 @:nullSafety
 class Constants
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  /** Removed in 0.6.x; hold drops now use HEALTH_HOLD_DROP_PENALTY_PER_SECOND / HEALTH_HOLD_DROP_PENALTY_MAX. */
+  @:deprecated('Use HEALTH_HOLD_DROP_PENALTY_PER_SECOND instead.')
+  public static final HEALTH_HOLD_DROP_PENALTY:Float = 0.0;
+
+  /** Removed in 0.5.x when the gold/platinum Perfect ranks were folded into RANK_PERFECT_THRESHOLD. */
+  @:deprecated('Use RANK_PERFECT_THRESHOLD instead.')
+  public static final RANK_PERFECT_GOLD_THRESHOLD:Float = 0.85;
+
+  @:deprecated('Use RANK_PERFECT_THRESHOLD instead.')
+  public static final RANK_PERFECT_PLAT_THRESHOLD:Float = 1.0;
+
   /**
    * ENGINE AND VERSION DATA
    */
@@ -64,12 +79,6 @@ class Constants
    * URL DATA
    */
   // ==============================
-
-  /**
-   * Link to buy merch for the game.
-   * This is usually fetched from the Newgrounds API but we use this as a fallback.
-   */
-  public static final URL_MERCH_FALLBACK:String = 'https://needlejuicerecords.com/en-ca/pages/friday-night-funkin';
 
   /**
    * Link to download the game on Itch.io.

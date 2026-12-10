@@ -96,6 +96,36 @@ class PlayerData
 
 class PlayerFreeplayDJData
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  @:deprecated('Use Paths.animateAtlas(getAssetPath()) instead.')
+  public function getAtlasPath():String
+    return Paths.animateAtlas(assetPath);
+
+  // The cartoon TV frames are driven by frame labels in the atlas now; these return the old hardcoded defaults.
+
+  @:deprecated('The DJ cartoon is now driven by frame labels.')
+  public function getCartoonChannelChangeFrame():Int
+    return 60;
+
+  @:deprecated('The DJ cartoon is now driven by frame labels.')
+  public function getCartoonLoopBlinkFrame():Int
+    return 112;
+
+  @:deprecated('The DJ cartoon is now driven by frame labels.')
+  public function getCartoonLoopFrame():Int
+    return 166;
+
+  @:deprecated('The DJ cartoon is now driven by frame labels.')
+  public function getCartoonSoundCartoonFrame():Int
+    return 85;
+
+  @:deprecated('The DJ cartoon is now driven by frame labels.')
+  public function getCartoonSoundClickFrame():Int
+    return 80;
+
   var assetPath:String;
   var animations:Array<AnimationData>;
   @:optional @:default(false)

@@ -7,6 +7,14 @@ import flixel.FlxSprite;
 
 class NoteSplash extends FlxSprite
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  /** Frames are now loaded per note style (see `NoteStyle` and `FunkinMemory.cacheNoteStyle()`), so this does nothing. */
+  @:deprecated('Splash and hold cover frames are loaded by the note style now.')
+  public static function preloadFrames():Void {}
+
   public var splashFramerate:Int = 24;
   public var splashFramerateVariance:Int = 2;
 

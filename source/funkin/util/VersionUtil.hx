@@ -104,9 +104,81 @@ class VersionUtil
     var parsed:Dynamic = SerializerUtil.fromJSON(input);
     if (parsed == null) return null;
     if (parsed.version == null) return null;
-    var versionStr:String = parsed.version; // Dynamic -> String cast
-    var version:thx.semver.Version = versionStr; // Implicit, not explicit, cast.
-    return version;
+    // Std.string handles mods that wrote the version as a number (e.g. `"version": 1`).
+    var versionStr:String = normalizeVersionString(Std.string(parsed.version));
+    try
+    {
+      var version:thx.semver.Version = versionStr; // Implicit, not explicit, cast.
+      return version;
+    }
+    catch (e)
+    {
+      trace('[VERSIONUTIL] Could not parse version "${versionStr}" from JSON data.');
+      return null;
+    }
+  }
+
+  /**
+   * Pad incomplete version strings that older or hand-written mod data often contains,
+   * so `"1"` and `"1.0"` become `"1.0.0"`. Full semantic versions are returned untouched.
+   * @param input The raw version string.
+   * @return The normalized version string.
+   */
+  public static function normalizeVersionString(input:String):String
+  {
+    var trimmed:String = StringTools.trim(input);
+    if (StringTools.startsWith(trimmed, 'v') || StringTools.startsWith(trimmed, 'V')) trimmed = trimmed.substr(1);
+    var partial:EReg = ~/^(\d+)(?:\.(\d+))?$/;
+    if (partial.match(trimmed))
+    {
+      var minor:Null<String> = partial.matched(2);
+      return '${partial.matched(1)}.${minor ?? '0'}.0';
+    }
+    return trimmed;
+  }
+
+  /**
+   * Find the lowest concrete version a version rule mentions, e.g. `1.0.0` for `"1.0.x"` or `">=1.0.0 <1.1.0"`.
+   * Wildcards are treated as `0`.
+   * @param versionRule The rule to inspect.
+   * @return The base version, or `null` if the rule has no concrete version in it (like `"*"`).
+   */
+  public static function getRuleBaseVersion(versionRule:thx.semver.VersionRule):Null<thx.semver.Version>
+  {
+    var ruleStr:String = versionRule.toString();
+    var firstVersion:EReg = ~/(\d+)\.(\d+|x|\*)(?:\.(\d+|x|\*))?/i;
+    if (!firstVersion.match(ruleStr)) return null;
+
+    inline function part(s:Null<String>):Int
+    {
+      var n:Null<Int> = s == null ? null : Std.parseInt(s);
+      return n ?? 0;
+    }
+
+    try
+    {
+      var base:thx.semver.Version = '${part(firstVersion.matched(1))}.${part(firstVersion.matched(2))}.${part(firstVersion.matched(3))}';
+      return base;
+    }
+    catch (e)
+    {
+      return null;
+    }
+  }
+
+  /**
+   * Whether a version that does NOT satisfy a rule is still worth a best-effort load.
+   * Per semantic versioning, data that shares the rule's major version should only differ by
+   * additive changes, so the current parser can usually read it (missing fields fall back to defaults).
+   * @param version The version found in the data.
+   * @param versionRule The rule the current parser expects.
+   * @return `true` if the major versions match.
+   */
+  public static function isSameMajorVersion(version:thx.semver.Version, versionRule:thx.semver.VersionRule):Bool
+  {
+    var base:Null<thx.semver.Version> = getRuleBaseVersion(versionRule);
+    if (base == null) return false;
+    return version.major == base.major;
   }
 
   /**

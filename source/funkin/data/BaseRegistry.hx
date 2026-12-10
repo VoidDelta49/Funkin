@@ -290,6 +290,13 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
     {
       return parseEntryData(id);
     }
+    else if (VersionUtil.isSameMajorVersion(version, versionRule))
+    {
+      // Backwards compatibility: same major version means the format only gained or tweaked fields,
+      // so try the current parser instead of rejecting content made for another game version.
+      log(' WARNING '.warning() + ' Entry ${id} has version ${version}, expected ${versionRule}. Attempting best-effort load.');
+      return parseEntryData(id);
+    }
     else
     {
       throw '[${registryId}] Entry ${id} does not support migration to version ${versionRule}.';

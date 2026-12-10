@@ -53,6 +53,21 @@ class Countdown
       return false;
     }
 
+    // In multiplayer, wait here (after any cutscene a script played) until both players are ready.
+    // The match calls `beginCountdown()` at a shared instant, so the songs start together.
+    var multiplayer = PlayState.instance?.multiplayer;
+    if (multiplayer != null && multiplayer.holdCountdown()) return true;
+
+    beginCountdown();
+    return true;
+  }
+
+  /**
+   * Starts the countdown timer without asking scripts first. Use `performCountdown()` instead,
+   * unless the COUNTDOWN_START event already went out.
+   */
+  public static function beginCountdown():Void
+  {
     // Stop any existing countdown.
     stopCountdown();
 
@@ -98,8 +113,6 @@ class Countdown
         stopCountdown();
       }
     }, 5); // Before, 3, 2, 1, GO!, After
-
-    return true;
   }
 
   /**

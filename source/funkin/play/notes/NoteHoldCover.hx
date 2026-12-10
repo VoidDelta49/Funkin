@@ -8,6 +8,14 @@ import funkin.play.notes.notestyle.NoteStyle;
 
 class NoteHoldCover extends FlxTypedSpriteGroup<FlxSprite>
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  /** Frames are now loaded per note style (see `NoteStyle` and `FunkinMemory.cacheNoteStyle()`), so this does nothing. */
+  @:deprecated('Splash and hold cover frames are loaded by the note style now.')
+  public static function preloadFrames():Void {}
+
   static final FRAMERATE_DEFAULT:Int = 24;
 
   public var holdNote:SustainTrail;

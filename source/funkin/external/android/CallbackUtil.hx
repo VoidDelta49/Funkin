@@ -30,6 +30,13 @@ class CallbackUtil #if (lime >= '8.0.0') implements JNISafety #end
   public static var onFNFCOpen:FlxTypedSignal<String->Void> = new FlxTypedSignal<String->Void>();
 
   /**
+   * Signal triggered when the mod file picker closes.
+   *
+   * First argument is the path of the copied file, or an empty string if nothing was picked.
+   */
+  public static var onModPicked:FlxTypedSignal<String->Void> = new FlxTypedSignal<String->Void>();
+
+  /**
    * Initializes the callback utility.
    */
   public static function init():Void

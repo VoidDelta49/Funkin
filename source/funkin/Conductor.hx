@@ -18,6 +18,23 @@ import flixel.sound.FlxSound;
 @:nullSafety
 class Conductor
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  /** The separate input offset was merged into the global offset (see `Preferences.globalOffset`). */
+  @:deprecated('Use globalOffset / Preferences.globalOffset instead.')
+  public var inputOffset(get, set):Int;
+
+  function get_inputOffset():Int
+    return globalOffset;
+
+  function set_inputOffset(value:Int):Int
+  {
+    Preferences.globalOffset = value;
+    return globalOffset;
+  }
+
   // onBeatHit is called on every note determined by the denominator (4 = quarter, 8 = eighth, etc.)
   // onStepHit is called on every note which is a quarter of a beat (4 = sixteenth, 8 = thirty-second, etc.)
   // 4/4 = 4 beats per measure = 16 steps per measure

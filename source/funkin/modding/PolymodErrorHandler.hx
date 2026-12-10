@@ -5,6 +5,14 @@ import polymod.Polymod.PolymodError;
 @:nullSafety
 class PolymodErrorHandler
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  @:deprecated('Use WindowUtil.showError() / showInformation() instead.')
+  public static function showAlert(name:String, desc:String):Void
+    lime.app.Application.current.window.alert(desc, name);
+
   public static function onPolymodError(error:PolymodError):Void
   {
     // Perform an action based on the error code.
@@ -69,10 +77,22 @@ class PolymodErrorHandler
           // var apiVersion:String = regex.matched(2);
           var modVersion:String = regex.matched(3);
 
-          var message:String = 'Installed mod "$modId" was built for modding version "v$modVersion". It is not compatible with game version ${Constants.GENERATED_BY}, and must be skipped.'
+          // Older mods are accepted through the backwards compatibility layer (see `PolymodHandler.LEGACY_API_VERSION_RULE`),
+          // so a mismatch here almost always means the mod targets a NEWER game version.
+          var isNewer:Bool = false;
+          try
+          {
+            var parsedModVersion:thx.semver.Version = modVersion;
+            var parsedBaseVersion:Null<thx.semver.Version> = funkin.util.VersionUtil.getRuleBaseVersion(PolymodHandler.COMPATIBLE_API_VERSION_RULE);
+            isNewer = parsedBaseVersion != null && parsedModVersion > parsedBaseVersion;
+          }
+          catch (_) {}
+
+          var message:String = isNewer ? 'Installed mod "$modId" was built for modding version "v$modVersion", which is newer than game version ${Constants.GENERATED_BY}, and must be skipped.'
+            + '\n\nUpdate the game to use "$modId".' : 'Installed mod "$modId" was built for modding version "v$modVersion". It is too old to be loaded by game version ${Constants.GENERATED_BY}, even in backwards compatibility mode, and must be skipped.'
             + '\n\nPlease inform the mod developer that "$modId" must be updated for compatibility.';
 
-          funkin.util.WindowUtil.showError('Mod Outdated', message);
+          funkin.util.WindowUtil.showError(isNewer ? 'Mod Requires Newer Game' : 'Mod Outdated', message);
         }
         else
         {

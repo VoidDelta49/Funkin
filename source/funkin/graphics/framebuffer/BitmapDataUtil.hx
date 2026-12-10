@@ -18,6 +18,18 @@ import openfl.geom.ColorTransform;
 @:nullSafety @:access(openfl.display.BitmapData) @:access(openfl.display3D.textures.TextureBase) @:access(openfl.display3D.Context3D) @:access(openfl.display.OpenGLRenderer) @:access(flixel.FlxCamera) @:access(openfl.display.Sprite) @:access(openfl.geom.ColorTransform)
 class BitmapDataUtil
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  /** Creates a GPU texture-backed bitmap, as older versions did. */
+  @:deprecated('Create a BitmapData directly instead.')
+  public static function create(width:Int, height:Int, format:openfl.display3D.Context3DTextureFormat = BGRA):Null<FixedBitmapData>
+  {
+    final texture = Lib.current.stage.context3D.createTexture(width, height, format, true);
+    return FixedBitmapData.fromTexture(texture);
+  }
+
   static var renderer(get, never):OpenGLRenderer;
   static var _renderer:Null<OpenGLRenderer>;
 

@@ -14,6 +14,14 @@ package funkin.util;
 @:nullSafety
 class MemoryUtil
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  @:deprecated('Use getGCMemory() instead.')
+  public static function getMemoryUsed():Float
+    return getGCMemory();
+
   static final BYTES_PER_KB:Float = 1024.0;
 
   /**

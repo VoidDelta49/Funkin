@@ -7,6 +7,22 @@ import funkin.modding.events.ScriptEvent;
 @:nullSafety
 class CharSelectPlayer extends FunkinSprite implements IBPMSyncedScriptedClass
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  /** Resets the sprite to where it was created when switching to one of the base characters (0.7.x behaviour). */
+  @:deprecated('Character select handles player positioning itself now.')
+  public function updatePosition(str:String):Void
+  {
+    switch (str)
+    {
+      case 'bf' | 'pico' | 'random':
+        x = initialX;
+        y = initialY;
+    }
+  }
+
   static final DEFAULT_PATH = "charSelect/bfChill";
 
   var initialX:Float = 0;

@@ -35,6 +35,19 @@ class NoteVibrationsHandler
   public var noteStatuses:Array<NoteStatus>;
 
   /**
+   * How much further through a hold the rumble aims for by the end of each step.
+   */
+  static inline final HOLD_PROGRESS_PER_STEP:Float = 0.12;
+
+  /**
+   * Rumble strength part-way through a hold: 15% of `peak` at the start, rising slowly then faster to `peak` at the end.
+   */
+  static function holdRumbleLevel(peak:Float, progress:Float):Float
+  {
+    return peak * (0.15 + 0.85 * Math.pow(progress.clamp(0, 1), 1.6));
+  }
+
+  /**
    * Creates a new NoteVibrationsHandler instance.
    */
   public function new()
@@ -61,14 +74,15 @@ class NoteVibrationsHandler
 
     if (stackingAmplitude > Constants.MAX_VIBRATION_AMPLITUDE) stackingAmplitude = Constants.MAX_VIBRATION_AMPLITUDE;
 
-    if (stackingAmplitude > 0) HapticUtil.vibrate(0, 0.01, stackingAmplitude * 2.5, 1, [HapticsMode.ALL, HapticsMode.NOTES_ONLY]);
+    // A crisp click per hit; chords hit harder.
+    if (stackingAmplitude > 0) HapticUtil.tap(stackingAmplitude * 2.5, 1, [HapticsMode.ALL, HapticsMode.NOTES_ONLY]);
   }
 
   /**
    * Checks if any note status is equal to NoteStatus.isHoldNotePressed.
    * If yes, then vibration is being triggered, amplitude value is stacked depending on how much hold notes are pressed.
    */
-  public function tryHoldNoteVibration(holdNoteEnded:Bool = false):Void
+  public function tryHoldNoteVibration(holdNoteEnded:Bool = false, holdProgress:Float = 1):Void
   {
     if (noteStatuses == null || !HapticUtil.hapticsAvailable) return;
 
@@ -84,7 +98,29 @@ class NoteVibrationsHandler
 
     if (stackingAmplitude > Constants.MAX_VIBRATION_AMPLITUDE) stackingAmplitude = Constants.MAX_VIBRATION_AMPLITUDE;
 
-    if (stackingAmplitude > 0) HapticUtil.vibrate(0, 0.01, stackingAmplitude * 2.5, 1, [HapticsMode.ALL, HapticsMode.NOTES_ONLY]);
+    if (stackingAmplitude > 0)
+    {
+      final modes:Array<HapticsMode> = [HapticsMode.ALL, HapticsMode.NOTES_ONLY];
+
+      if (holdNoteEnded)
+      {
+        // Hold finished: a pop.
+        HapticUtil.pop(stackingAmplitude * 2.5, modes);
+      }
+      else if (HapticUtil.richHapticsAvailable)
+      {
+        // Holding: a smooth rumble that lasts until the next step, so it feels continuous.
+        // It starts weak and builds to full strength as the hold nears its end. More holds rumble harder.
+        final stepSeconds:Float = Conductor.instance.stepLengthMs / 1000 * 1.1;
+        final peak:Float = Math.min(0.3 + stackingAmplitude * 1.5, 1);
+        final nextProgress:Float = Math.min(holdProgress + HOLD_PROGRESS_PER_STEP, 1);
+        HapticUtil.ramp(holdRumbleLevel(peak, holdProgress), holdRumbleLevel(peak, nextProgress), stepSeconds, 0.15, modes);
+      }
+      else
+      {
+        HapticUtil.tap(stackingAmplitude * 2.5, 0.2, modes);
+      }
+    }
 
     for (currentNoteStatus in noteStatuses)
     {

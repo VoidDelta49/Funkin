@@ -144,9 +144,6 @@ class Events
     logEvent('watch-cartoon');
   }
 
-  // Note there is already a loadReferral call for the merch link
-  // and that gets logged as an event!
-
   public static inline function logOpenCredits():Void
   {
     logEvent('open-credits');

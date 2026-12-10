@@ -115,6 +115,38 @@ typedef AtlasSpriteSettings =
 @:nullSafety @:access(animate.FlxAnimateController)
 class FunkinSprite extends FlxAnimate
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  @:deprecated('Use FunkinMemory.cacheTexture(Paths.image(key)) instead.')
+  public static function cacheTexture(key:String):Void
+    FunkinMemory.cacheTexture(Paths.image(key));
+
+  @:deprecated('Use FunkinMemory.cacheTexture(Paths.image(key)) instead.')
+  public static function cacheSparrow(key:String):Void
+    FunkinMemory.cacheTexture(Paths.image(key));
+
+  @:deprecated('Use FunkinMemory.cacheTexture(Paths.image(key)) instead.')
+  public static function cachePacker(key:String):Void
+    FunkinMemory.cacheTexture(Paths.image(key));
+
+  @:deprecated('Use FunkinMemory.isTextureCached() instead.')
+  public static function isTextureCached(key:String):Bool
+    return FlxG.bitmap.get(key) != null;
+
+  @:deprecated('Textures are permanently cached by FunkinMemory.initialCache().')
+  public static function permanentCacheTexture(key:String):Void
+    @:privateAccess FunkinMemory.permanentCacheTexture(Paths.image(key));
+
+  @:deprecated('Use FunkinMemory.preparePurgeTextureCache() instead.')
+  public static function preparePurgeCache():Void
+    FunkinMemory.preparePurgeTextureCache();
+
+  @:deprecated('Use FunkinMemory.purgeCache() instead.')
+  public static function purgeCache():Void
+    FunkinMemory.purgeCache();
+
   /**
    * The filters array to be applied to the sprite.
    */

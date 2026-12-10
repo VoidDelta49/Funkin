@@ -8,6 +8,18 @@ import funkin.data.DefaultRegistryImpl;
 @:nullSafety
 class LevelRegistry extends BaseRegistry<Level, LevelData, LevelEntryParams> implements ISingleton implements DefaultRegistryImpl
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  @:deprecated('Use listBaseGameEntryIds() instead.')
+  public function listBaseGameLevelIds():Array<String>
+    return listBaseGameEntryIds();
+
+  @:deprecated('Use listModdedEntryIds() instead.')
+  public function listModdedLevelIds():Array<String>
+    return listModdedEntryIds();
+
   /**
    * The current version string for the level data format.
    * Handle breaking changes by incrementing this value

@@ -32,9 +32,9 @@ import funkin.util.WindowUtil;
 import funkin.mobile.ui.FunkinButton;
 import funkin.util.MathUtil;
 import funkin.util.TouchUtil;
-import funkin.api.newgrounds.Referral;
 import funkin.ui.mainmenu.UpgradeSparkle;
 import flixel.group.FlxSpriteGroup.FlxTypedSpriteGroup;
+import flixel.text.FlxText;
 #if FEATURE_DISCORD_RPC
 import funkin.api.discord.DiscordClient;
 #end
@@ -71,6 +71,11 @@ class MainMenuState extends MusicBeatState
   var hasUpgraded:Bool = false;
   var upgradeSparkles:FlxTypedSpriteGroup<UpgradeSparkle>;
 
+  /**
+   * Opens LAN multiplayer. Text instead of an atlas item, since there's no menu art for it.
+   */
+  var multiplayerButton:Null<FlxText> = null;
+
   public function new(_overrideMusic:Bool = false)
   {
     super();
@@ -90,6 +95,21 @@ class MainMenuState extends MusicBeatState
 
   override function create():Void
   {
+    // Coming back from LAN multiplayer: switch mods back on (this also loads any installed meanwhile).
+    if (funkin.modding.PolymodHandler.resumeMods())
+    {
+      #if (sys && FEATURE_POLYMOD_MODS)
+      funkin.modding.ModInstallFlow.pendingReload = false;
+      #end
+      // Restart the menu music in case a mod replaces it.
+      FlxG.sound.music?.stop();
+    }
+
+    #if (sys && FEATURE_POLYMOD_MODS)
+    // A mod installed somewhere a reload wasn't safe (e.g. during gameplay) gets loaded here.
+    funkin.modding.ModInstallFlow.applyPendingReload();
+    #end
+
     #if FEATURE_DISCORD_RPC
     DiscordClient.instance.setPresence({state: "In the Menus", details: null});
     #end
@@ -188,17 +208,7 @@ class MainMenuState extends MusicBeatState
       }));
     });
 
-    if (hasUpgraded)
-    {
-      #if FEATURE_OPEN_URL
-      // In order to prevent popup blockers from triggering,
-      // we need to open the link as an immediate result of a keypress event,
-      // so we can't wait for the flicker animation to complete.
-      var hasPopupBlocker:Bool = #if web true #else false #end;
-      createMenuItem('merch', 'mainmenu/merch', selectMerch, hasPopupBlocker);
-      #end
-    }
-    else
+    if (!hasUpgraded)
     {
       add(upgradeSparkles);
 
@@ -263,6 +273,15 @@ class MainMenuState extends MusicBeatState
         }
       });
     }
+
+    #if sys
+    var button:FlxText = new FlxText(0, 24, FlxG.width, #if mobile 'MULTIPLAYER' #else 'MULTIPLAYER  [M]' #end, 36);
+    button.setFormat(Paths.font('vcr.ttf'), 36, FlxColor.WHITE, CENTER, OUTLINE, FlxColor.BLACK);
+    button.borderSize = 3;
+    button.scrollFactor.set();
+    add(button);
+    multiplayerButton = button;
+    #end
 
     resetCamStuff();
 
@@ -405,12 +424,6 @@ class MainMenuState extends MusicBeatState
   function selectDonate()
   {
     WindowUtil.openURL(Constants.URL_ITCH);
-  }
-
-  function selectMerch()
-  {
-    Referral.doMerchReferral();
-    uiStateMachine.transition(Idle);
   }
   #end
 
@@ -612,6 +625,19 @@ class MainMenuState extends MusicBeatState
     }
     #end
 
+    #if sys
+    var multiplayerPressed:Bool = FlxG.keys.justPressed.M && !FlxG.keys.pressed.CONTROL && !FlxG.keys.pressed.ALT;
+    if (multiplayerButton != null && TouchUtil.pressAction(multiplayerButton)) multiplayerPressed = true;
+    if (multiplayerPressed)
+    {
+      FunkinSound.playOnce(Paths.sound('confirmMenu'));
+      if (menuItems != null && menuItems.busy) menuItems.cancelAccept();
+      multiplayerButton?.kill();
+      startExitState(() -> new funkin.ui.multiplayer.MultiplayerMenuState());
+      return;
+    }
+    #end
+
     if (controls.BACK_P) goBack();
   }
 
@@ -621,7 +647,7 @@ class MainMenuState extends MusicBeatState
     startExitState(() -> new funkin.ui.options.OptionsState());
   }
 
-  function goBack():Void
+  public function goBack():Void
   {
     uiStateMachine.transition(Exiting);
     rememberedSelectedIndex = menuItems?.selectedIndex ?? 0;

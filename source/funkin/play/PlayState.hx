@@ -51,6 +51,7 @@ import funkin.play.notes.notestyle.NoteStyle;
 import funkin.play.notes.Strumline;
 import funkin.play.notes.SustainTrail;
 import funkin.play.notes.NoteVibrationsHandler;
+import funkin.play.multiplayer.MultiplayerHandler;
 import funkin.play.scoring.Scoring;
 import funkin.play.song.Song;
 import funkin.play.stage.Stage;
@@ -156,7 +157,12 @@ typedef PlayStateParams =
    * Whether the note data should be mirrored horizontally.
    * @default `false`
    */
-  ?mirrored:Bool
+  ?mirrored:Bool,
+  /**
+   * Whether this is a LAN match. The mode and sides come from `MultiplayerFlow`.
+   * @default `false`
+   */
+  ?multiplayer:Bool
 }
 
 /**
@@ -391,6 +397,13 @@ class PlayState extends MusicBeatSubState
    * If true, player will not gain or lose score from notes.
    */
   public var isBotPlayMode:Bool = false;
+
+  /**
+   * Runs the LAN versus match, or null in single player.
+   */
+  public var multiplayer:Null<MultiplayerHandler> = null;
+
+  var isMultiplayerRequested:Bool = false;
 
   /**
    * Whether the results screen should show up before returning to the chart editor.
@@ -769,6 +782,17 @@ class PlayState extends MusicBeatSubState
     previousCameraFollowPoint = params.cameraFollowPoint;
     mirrorSongData = params.mirrored ?? false;
 
+    if (params.multiplayer ?? false)
+    {
+      // Versus needs both players on the same, unmodified chart.
+      isBotPlayMode = false;
+      isPracticeMode = false;
+      mirrorSongData = false;
+      startTimestamp = 0.0;
+      playbackRate = 1.0;
+      isMultiplayerRequested = true;
+    }
+
     // Basic object initialization
 
     // TODO: Add something to toggle this on!
@@ -835,6 +859,10 @@ class PlayState extends MusicBeatSubState
       trace('WARNING: PlayState instance already exists. This should not happen.');
     }
     instance = this;
+
+    // Created here, not in the constructor, because it needs a fully constructed PlayState.
+    if (isMultiplayerRequested && multiplayer == null) multiplayer = new MultiplayerHandler(this);
+
     #if !mobile
     // TODO: Figure out how to do the flair for charting mode!! I can't figure it out for the love of god. -Zack
     if (!isChartingMode) FlxG.autoPause = false;
@@ -896,6 +924,7 @@ class PlayState extends MusicBeatSubState
     }
     initStrumlines();
     initPopups();
+    multiplayer?.create();
 
     #if mobile
     if (!ControlsHandler.hasExternalInputDevice)
@@ -1036,6 +1065,7 @@ class PlayState extends MusicBeatSubState
 
     updateHealthBar();
     updateScoreText();
+    multiplayer?.update(elapsed);
 
     // Handle restarting the song when needed (player death or pressing Retry)
     if (needsReset)
@@ -1144,7 +1174,9 @@ class PlayState extends MusicBeatSubState
       if (isInCountdown)
       {
         // Do NOT apply offsets at this point, because they already got applied the previous frame!
-        Conductor.instance.update(Conductor.instance.songPosition + elapsed * 1000, false);
+        // In multiplayer the countdown follows the shared clock, so both players start the music together.
+        var syncedPosition:Null<Float> = multiplayer?.getCountdownPosition();
+        Conductor.instance.update(syncedPosition ?? (Conductor.instance.songPosition + elapsed * 1000), false);
         if (Conductor.instance.songPosition >= (startTimestamp + Conductor.instance.combinedOffset))
         {
           trace('started song at ' + Conductor.instance.songPosition);
@@ -1238,7 +1270,7 @@ class PlayState extends MusicBeatSubState
     if (!isInCutscene && !disableKeys)
     {
       // RESET = Quick Game Over Screen
-      if (controls.RESET)
+      if (controls.RESET && multiplayer == null)
       {
         health = Constants.HEALTH_MIN;
         trace('RESET = True');
@@ -1252,7 +1284,8 @@ class PlayState extends MusicBeatSubState
       }
       #end
 
-      if (health <= Constants.HEALTH_MIN && !isPracticeMode && !isPlayerDying)
+      // Nobody dies in multiplayer: the health bar is a tug of war between the two players.
+      if (health <= Constants.HEALTH_MIN && !isPracticeMode && !isPlayerDying && multiplayer == null)
       {
         vocals?.pause();
 
@@ -1350,6 +1383,31 @@ class PlayState extends MusicBeatSubState
   function pause(mode:PauseMode = Standard, lostFocus:Bool = false):Void
   {
     if (!mayPauseGame || justUnpaused || isGamePaused || isPlayerDying || isSongEnd) return;
+
+    if (multiplayer != null)
+    {
+      // Pausing would leave the other player alone. During a cutscene, pause votes to skip it
+      // (both players have to agree); otherwise it asks to leave the match.
+      if (lostFocus) return;
+      // The pause key is checked twice a frame during cutscenes: by the general pause check (Standard) and then by
+      // the cutscene keys. Both must vote, or the first press would count as "leave the match" and the second
+      // would be ignored as a repeat. The skip vote ignores the repeat instead.
+      if (mode == Standard)
+      {
+        if (currentConversation != null) mode = Conversation;
+        else if (VideoCutscene.isPlaying()) mode = Cutscene;
+      }
+      switch (mode)
+      {
+        case Cutscene:
+          multiplayer.voteSkipCutscene(() -> if (VideoCutscene.isPlaying()) VideoCutscene.finishVideo());
+        case Conversation:
+          multiplayer.voteSkipCutscene(() -> currentConversation?.skipConversation());
+        default:
+          multiplayer.onPausePressed();
+      }
+      return;
+    }
 
     switch (mode)
     {
@@ -1792,7 +1850,8 @@ class PlayState extends MusicBeatSubState
     #end
 
     // if else if else if else if else if else AAAAAAAAAAAAAAAAAAAAAAA
-    if (!isGamePaused #if !mobile && Preferences.autoPause #end)
+    // Multiplayer keeps running in the background, the other player is still playing.
+    if (!isGamePaused && multiplayer == null #if !mobile && Preferences.autoPause #end)
     {
       if (currentConversation != null)
       {
@@ -1860,7 +1919,7 @@ class PlayState extends MusicBeatSubState
     // trace('Not bopping camera: ${FlxG.camera.zoom} < ${(1.35 * defaultCameraZoom)} && ${cameraZoomRate} > 0 && ${Conductor.instance.currentBeat} % ${cameraZoomRate} == ${Conductor.instance.currentBeat % cameraZoomRate}}');
 
     // Try to call hold note haptics each step hit. Works if atleast one note status is NoteStatus.isHoldNotePressed.
-    playerStrumline.noteVibrations.tryHoldNoteVibration();
+    playerStrumline.noteVibrations.tryHoldNoteVibration(false, playerStrumline.getHoldProgress());
 
     return true;
   }
@@ -1930,6 +1989,9 @@ class PlayState extends MusicBeatSubState
   override public function destroy():Void
   {
     performCleanup();
+
+    multiplayer?.destroy();
+    multiplayer = null;
 
     #if mobile
     // Syncing allowScreenTimeout with Preferences option.
@@ -2263,6 +2325,14 @@ class PlayState extends MusicBeatSubState
     opponentStrumline.zIndex = 1000;
     opponentStrumline.cameras = [camHUD];
 
+    if (multiplayer != null && multiplayer.localIsOpponent)
+    {
+      // This player sings the opponent, so their notes go on the opponent's (left) side, matching the stage.
+      var playerX:Float = playerStrumline.x;
+      playerStrumline.x = opponentStrumline.x;
+      opponentStrumline.x = playerX;
+    }
+
     #if mobile
     if (Preferences.controlsScheme == FunkinHitboxControlSchemes.Arrows && !ControlsHandler.hasExternalInputDevice)
     {
@@ -2491,6 +2561,9 @@ class PlayState extends MusicBeatSubState
       {
         trace('WARNING: No vocals found for this song.');
       }
+
+      // This player sings the opponent's part, so their voice is the one that cuts out on a miss.
+      if (multiplayer != null && multiplayer.localIsOpponent) vocals?.swapPlayerAndOpponent();
     }
 
     regenNoteData(startTimestamp);
@@ -2514,6 +2587,7 @@ class PlayState extends MusicBeatSubState
 
     Highscore.tallies.combo = 0;
     Highscore.tallies = new Tallies();
+    multiplayer?.resetPossibleScore();
 
     @:nullSafety(Off)
     var event:SongLoadScriptEvent = new SongLoadScriptEvent(currentChart.song.id, currentChart.difficulty, currentChart.notes.copy(), currentChart.getEvents());
@@ -2544,14 +2618,22 @@ class PlayState extends MusicBeatSubState
 
       var noteData:Int = songNote.data;
 
-      switch (songNote.getStrumlineIndex())
+      var strumlineIndex:Int = songNote.getStrumlineIndex();
+      // A multiplayer player singing the opponent plays the opponent's notes on the local (player) strumline.
+      if (multiplayer != null && multiplayer.localIsOpponent && strumlineIndex <= 1) strumlineIndex = 1 - strumlineIndex;
+
+      switch (strumlineIndex)
       {
         case 0:
           if (mirrorSongData) songNote.data = GRhythmUtil.mirrorNoteDirection(noteData);
 
           playerNoteData.push(songNote);
           // increment totalNotes for total possible notes able to be hit by the player
-          if (scoreable) Highscore.tallies.totalNotes++;
+          if (scoreable)
+          {
+            Highscore.tallies.totalNotes++;
+            multiplayer?.addPossibleScore(strumTime, songNote.length);
+          }
         case 1:
           if (mirrorSongData) songNote.data = GRhythmUtil.mirrorNoteDirection(noteData);
           opponentNoteData.push(songNote);
@@ -2655,8 +2737,11 @@ class PlayState extends MusicBeatSubState
       if (mayPauseGame) endSong(skipEndingTransition);
     };
 
+    // In multiplayer, start where the shared countdown says the music is by now, not a frame behind.
+    var musicStartTime:Float = multiplayer?.getSongStartPosition(startTimestamp) ?? startTimestamp;
+
     FlxG.sound.music.pause();
-    FlxG.sound.music.time = startTimestamp;
+    FlxG.sound.music.time = musicStartTime;
     FlxG.sound.music.pitch = playbackRate;
 
     if (Preferences.subtitles)
@@ -2677,7 +2762,7 @@ class PlayState extends MusicBeatSubState
     {
       add(vocals);
 
-      vocals.time = startTimestamp - Conductor.instance.instrumentalOffset;
+      vocals.time = musicStartTime - Conductor.instance.instrumentalOffset;
       vocals.pitch = playbackRate;
       vocals.playerVolume = playerVocalsVolume;
       vocals.opponentVolume = opponentVocalsVolume;
@@ -2752,6 +2837,10 @@ class PlayState extends MusicBeatSubState
     {
       scoreText.text = 'Bot Play Enabled';
     }
+    else if (multiplayer != null)
+    {
+      scoreText.text = multiplayer.getScoreText(songScore);
+    }
     else
     {
       final SHOW_DECIMALS:Bool = false;
@@ -2802,10 +2891,14 @@ class PlayState extends MusicBeatSubState
   {
     if (playerStrumline.notes?.members == null || opponentStrumline.notes?.members == null) return;
 
+    // In Versus the other player's hits and misses arrive over the network instead.
+    var opponentIsCpu:Bool = multiplayer == null || !multiplayer.remoteControlsOpponent;
+
     // Process notes on the opponent's side.
     for (note in opponentStrumline.notes.members)
     {
       if (note == null || !note.alive) continue;
+      if (!opponentIsCpu) continue;
       var r = GRhythmUtil.processWindow(note, false);
       if (r.botplayHit)
       {
@@ -2845,9 +2938,10 @@ class PlayState extends MusicBeatSubState
       if (holdNote.hitNote && !holdNote.missedNote && holdNote.sustainLength > 0)
       {
         // Make sure the opponent keeps singing while the note is held.
-        if (currentStage != null && currentStage.getDad() != null && currentStage.getDad().isSinging())
+        var holdingCharacter:Null<BaseCharacter> = multiplayer != null ? multiplayer.getRemoteCharacter() : currentStage?.getDad();
+        if (holdingCharacter != null && holdingCharacter.isSinging())
         {
-          currentStage.getDad().holdTimer = 0;
+          holdingCharacter.holdTimer = 0;
         }
       }
 
@@ -2860,7 +2954,8 @@ class PlayState extends MusicBeatSubState
         {
           // We dropped a hold note.
           // Play miss animation, but don't penalize.
-          if (currentStage != null) currentStage.getOpponent().playSingAnimation(holdNote.noteData.getDirection(), true);
+          var droppingCharacter:Null<BaseCharacter> = multiplayer != null ? multiplayer.getRemoteCharacter() : currentStage?.getOpponent();
+          droppingCharacter?.playSingAnimation(holdNote.noteData.getDirection(), true);
         }
       }
     }
@@ -2913,6 +3008,7 @@ class PlayState extends MusicBeatSubState
           // NOTE: This is what handles the scoring.
           // trace('Missed note! ${note.noteData}');
           onNoteMiss(note, event.playSound, event.healthChange);
+          multiplayer?.onLocalMiss(note);
         }
 
         note.handledMiss = true;
@@ -2931,9 +3027,13 @@ class PlayState extends MusicBeatSubState
         // Grant the player health.
         if (!isBotPlayMode && holdNote.scoreable)
         {
-          health += Constants.HEALTH_HOLD_BONUS_PER_SECOND * elapsed;
+          addHealth(Constants.HEALTH_HOLD_BONUS_PER_SECOND * elapsed);
           songScore += Constants.SCORE_HOLD_BONUS_PER_SECOND * elapsed;
         }
+
+        // A multiplayer player singing as the opponent: the opponent doesn't keep singing on their own.
+        var guestCharacter:Null<BaseCharacter> = (multiplayer != null && multiplayer.localIsOpponent) ? multiplayer.getLocalCharacter() : null;
+        if (guestCharacter != null && guestCharacter.isSinging()) guestCharacter.holdTimer = 0;
 
         // Make sure the player keeps singing while the note is held by the bot.
         if (isBotPlayMode && currentStage != null && currentStage.getBoyfriend() != null && currentStage.getBoyfriend().isSinging())
@@ -2946,6 +3046,7 @@ class PlayState extends MusicBeatSubState
       {
         // The player dropped a hold note.
         holdNote.handledMiss = true;
+        if (holdNote.hitNote) multiplayer?.onLocalHoldDrop(holdNote);
 
         // Mute vocals and play miss animation.
         // vocals.playerVolume = 0;
@@ -3045,7 +3146,9 @@ class PlayState extends MusicBeatSubState
       if (input == null) continue;
 
       // Whether this direction is already held by another key.
+      var wasHeld:Bool = playerStrumline.isKeyHeld(input.noteDirection);
       playerStrumline.pressKey(input.noteDirection, input.keyCode);
+      if (!wasHeld) multiplayer?.onLocalPress(input.noteDirection);
 
       // Don't credit or penalize inputs in Bot Play.
       if (isBotPlayMode) continue;
@@ -3100,6 +3203,7 @@ class PlayState extends MusicBeatSubState
       playerStrumline.playStatic(input.noteDirection);
 
       playerStrumline.releaseKey(input.noteDirection, input.keyCode);
+      if (!playerStrumline.isKeyHeld(input.noteDirection)) multiplayer?.onLocalRelease(input.noteDirection);
     }
 
     playerStrumline.noteVibrations.tryNoteVibration();
@@ -3147,6 +3251,7 @@ class PlayState extends MusicBeatSubState
     if (event.eventCanceled) return;
     // Display the hit on the strums
     playerStrumline.hitNote(note, !event.isComboBreak);
+    multiplayer?.onLocalHit(note, noteDiff, event.judgement);
     if (event.doesNotesplash) playerStrumline.playNoteSplash(note.noteData.getDirection());
     if (note.isHoldNote && note.holdNoteSprite != null) playerStrumline.playNoteHoldCover(note.holdNoteSprite);
     if (vocals != null)
@@ -3209,12 +3314,18 @@ class PlayState extends MusicBeatSubState
       Constants.HEALTH_GHOST_MISS_PENALTY, // How much health to add (negative).
       Constants.SCORE_GHOST_MISS_PENALTY // Amount of score to add (negative).
     );
+    // Characters play ghost misses on Boyfriend, but this multiplayer player may be the opponent.
+    var guestGhostAnim:Bool = multiplayer != null && multiplayer.localIsOpponent && event.playAnim;
+    if (guestGhostAnim) event.playAnim = false;
+
     dispatchEvent(event);
 
     // Calling event.cancelEvent() skips animations and penalties. Neat!
     if (event.eventCanceled) return;
 
-    health += event.healthChange;
+    if (guestGhostAnim) multiplayer?.getLocalCharacter()?.playSingAnimation(direction, true);
+
+    addHealth(event.healthChange);
     songScore += event.scoreChange;
 
     if (!isPracticeMode)
@@ -3325,6 +3436,16 @@ class PlayState extends MusicBeatSubState
   }
 
   /**
+     * Change the player's health. In multiplayer the bar is shared, so this goes through the match.
+     */
+  function addHealth(delta:Float):Void
+  {
+    if (multiplayer != null) multiplayer.addLocalHealth(delta);
+    else
+      health += delta;
+  }
+
+  /**
      * Handles applying health, score, and ratings.
      */
   function applyScore(score:Float, daRating:String, healthChange:Float, isComboBreak:Bool)
@@ -3344,7 +3465,7 @@ class PlayState extends MusicBeatSubState
       default:
         // Nothing!
     }
-    health += healthChange;
+    addHealth(healthChange);
     if (isComboBreak)
     {
       // Break the combo, but don't increment tallies.misses.
@@ -3454,10 +3575,21 @@ class PlayState extends MusicBeatSubState
     pauseCircle.visible = false;
     #end
 
+    // Let the other player know before any ending cutscene, so their results wait for ours.
+    multiplayer?.onSongFinishing();
+
     // Check if any events want to prevent the song from ending.
     var event = new ScriptEvent(SONG_END, true);
     dispatchEvent(event);
     if (event.eventCanceled) return;
+
+    if (multiplayer != null)
+    {
+      // Versus scores aren't saved: they go to the versus results instead.
+      deathCounter = 0;
+      multiplayer.onSongEnd();
+      return;
+    }
 
     deathCounter = 0;
 

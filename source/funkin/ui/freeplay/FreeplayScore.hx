@@ -99,9 +99,19 @@ class ScoreNum extends FlxSprite
     return val;
   }
 
+  // ===== Legacy mod API (backwards compatibility) =====
+
+  /** The position this digit was created at (0.5.x - 0.7.0 API). */
+  public var baseX:Float = 0;
+
+  public var baseY:Float = 0;
+
   public function new(x:Float, y:Float, ?initDigit:Int = 0, ?styleData:FreeplayStyle)
   {
     super(x, y);
+
+    baseX = x;
+    baseY = y;
 
     if (styleData == null)
     {

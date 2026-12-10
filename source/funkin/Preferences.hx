@@ -18,6 +18,30 @@ import funkin.api.discord.DiscordClient;
 @:nullSafety
 class Preferences
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  /** The screenshot JPEG quality option was removed; screenshots are always PNG now. Reads return the old default, writes are ignored. */
+  @:deprecated('Screenshots no longer have a JPEG quality option.')
+  public static var jpegQuality(get, set):Int;
+
+  static function get_jpegQuality():Int
+    return 80;
+
+  static function set_jpegQuality(value:Int):Int
+    return 80;
+
+  /** The screenshot format option was removed; screenshots are always PNG now. Reads return the old default, writes are ignored. */
+  @:deprecated('Screenshots no longer have a format option.')
+  public static var saveFormat(get, set):Any;
+
+  static function get_saveFormat():Any
+    return 'PNG';
+
+  static function set_saveFormat(value:Any):Any
+    return 'PNG';
+
   /**
    * FPS
    * Always the refresh rate of the display on mobile, or 60 on web.

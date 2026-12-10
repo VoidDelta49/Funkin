@@ -26,6 +26,21 @@ import funkin.mobile.ui.FunkinHitbox.FunkinHitboxControlSchemes;
  */
 class Strumline extends FlxSpriteGroup
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  /** Render distance is computed from the scroll speed now (see `renderDistanceMs`); these are kept but have no effect. */
+  @:deprecated('Render distance is computed automatically.')
+  public static var CUSTOM_RENDER_DISTANCE_MS:Float = 0.0;
+
+  @:deprecated('Render distance is computed automatically.')
+  public static var USE_CUSTOM_RENDER_DISTANCE:Bool = false;
+
+  @:deprecated('Use GRhythmUtil.getNoteY() instead.')
+  public function calculateNoteYPos(strumTime:Float):Float
+    return GRhythmUtil.getNoteY(strumTime, scrollSpeed, isDownscroll, conductorInUse);
+
   /**
    * The directions of the notes on the strumline, in order.
    */
@@ -378,6 +393,25 @@ class Strumline extends FlxSpriteGroup
   }
 
   /**
+   * How far through its currently held notes the player is, for hold-note haptics.
+   * @return 0 when a hold has just started, 1 when it is about to finish (the furthest along if several are held).
+   */
+  public function getHoldProgress():Float
+  {
+    var progress:Float = 0;
+
+    for (holdNote in holdNotes.members)
+    {
+      if (holdNote == null || !holdNote.alive || !holdNote.hitNote || holdNote.missedNote) continue;
+      if (holdNote.fullSustainLength <= 0) continue;
+
+      progress = Math.max(progress, 1 - holdNote.sustainLength / holdNote.fullSustainLength);
+    }
+
+    return progress.clamp(0, 1);
+  }
+
+  /**
    * Get a note sprite corresponding to the given note data.
    * @param target The note data for the note sprite.
    * @return The note sprite.
@@ -485,7 +519,7 @@ class Strumline extends FlxSpriteGroup
    * Called whenever the `strumlineScale` value is updated.
    * @param Scale The new value.
    */
-  function strumlineScaleCallback(scale:FlxPoint):Void
+  public function strumlineScaleCallback(scale:FlxPoint):Void
   {
     strumlineNotes.forEach(function(note:StrumlineNote):Void
     {

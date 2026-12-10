@@ -1319,7 +1319,7 @@ abstract SongNoteData(SongNoteDataRaw) from SongNoteDataRaw to SongNoteDataRaw
   @:jignored
   public var isHoldNote(get, never):Bool;
 
-  function get_isHoldNote():Bool
+  public function get_isHoldNote():Bool
   {
     return this.length > 0;
   }

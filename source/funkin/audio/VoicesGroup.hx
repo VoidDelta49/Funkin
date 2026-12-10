@@ -110,6 +110,27 @@ class VoicesGroup extends SoundGroup
     opponentVoices?.add(sound);
   }
 
+  /**
+   * Swap which tracks count as the player's and the opponent's.
+   * Used when the local player sings the opponent's part (the multiplayer guest).
+   */
+  public function swapPlayerAndOpponent():Void
+  {
+    var voices = playerVoices;
+    playerVoices = opponentVoices;
+    opponentVoices = voices;
+
+    var volume:Float = playerVolume;
+    @:bypassAccessor playerVolume = opponentVolume;
+    @:bypassAccessor opponentVolume = volume;
+
+    var offset:Float = playerVoicesOffset;
+    @:bypassAccessor playerVoicesOffset = opponentVoicesOffset;
+    @:bypassAccessor opponentVoicesOffset = offset;
+
+    legacyVoiceUsesPlayer = !legacyVoiceUsesPlayer;
+  }
+
   function set_opponentVolume(volume:Float):Float
   {
     opponentVoices?.forEachAlive(function(voice:FunkinSound)

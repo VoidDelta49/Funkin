@@ -1185,6 +1185,70 @@ class FileUtil
  */ @:nullSafety
 class FileUtilSandboxed
 {
+  @:deprecated('Use FILE_FILTER_FNFS instead.')
+  public static final FILE_EXTENSION_INFO_FNFS:FileFilter = FileUtil.FILE_FILTER_FNFS;
+
+  @:deprecated('Use pathExists() instead.')
+  public static function doesFileExist(path:String):Bool
+    return pathExists(path);
+
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  // Older builds used HaxeUI's `{extension, label}` filters and `SelectedFileInfo` results.
+  // These accept either that shape or `FileFilter`, and hand back an object with the old fields.
+
+  @:deprecated('Use FILE_FILTER_FNFC instead.')
+  public static final FILE_EXTENSION_INFO_FNFC:FileFilter = FileUtil.FILE_FILTER_FNFC;
+
+  @:deprecated('Use FILE_FILTER_ZIP instead.')
+  public static final FILE_EXTENSION_INFO_ZIP:FileFilter = FileUtil.FILE_FILTER_ZIP;
+
+  @:deprecated('Use FILE_FILTER_PNG instead.')
+  public static final FILE_EXTENSION_INFO_PNG:FileFilter = FileUtil.FILE_FILTER_PNG;
+
+  @:deprecated('Use browseForFile() instead.')
+  public static function browseForBinaryFile(dialogTitle:String, ?typeFilter:Array<Dynamic>, onSelect:Dynamic->Void, ?onCancel:() -> Void):Void
+    legacyBrowseForFile(dialogTitle, typeFilter, onSelect, onCancel, true);
+
+  @:deprecated('Use browseForFile() instead.')
+  public static function browseForTextFile(dialogTitle:String, ?typeFilter:Array<Dynamic>, onSelect:Dynamic->Void, ?onCancel:() -> Void):Void
+    legacyBrowseForFile(dialogTitle, typeFilter, onSelect, onCancel, false);
+
+  @:nullSafety(Off)
+  static function legacyBrowseForFile(dialogTitle:String, typeFilter:Null<Array<Dynamic>>, onSelect:Dynamic->Void, onCancel:Null<() -> Void>,
+      isBinary:Bool):Void
+  {
+    var filters:Array<FileFilter> = [];
+    for (filter in typeFilter ?? [])
+    {
+      if (filter == null) continue;
+      if (Std.isOfType(filter, FileFilter))
+      {
+        filters.push(filter);
+      }
+      else if (Reflect.hasField(filter, 'extension'))
+      {
+        var ext:String = Std.string(Reflect.field(filter, 'extension'));
+        var label:String = Reflect.hasField(filter, 'label') ? Std.string(Reflect.field(filter, 'label')) : ext;
+        filters.push(new FileFilter(label, '*.' + ext));
+      }
+    }
+
+    browseForFile(dialogTitle, filters, function(file:SelectedFileData):Void {
+      if (onSelect == null) return;
+      onSelect(
+        {
+          name: file.name,
+          fullPath: file.fullPath,
+          isBinary: isBinary,
+          bytes: isBinary ? file.bytes : null,
+          text: isBinary ? null : file.bytes?.toString(),
+        });
+    }, onCancel);
+  }
+
   /**
    * Prevent paths from exiting the root.
    *

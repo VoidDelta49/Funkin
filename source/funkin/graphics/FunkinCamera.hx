@@ -41,6 +41,47 @@ using funkin.graphics.framebuffer.BitmapDataUtil;
 @:nullSafety @:access(openfl.display.DisplayObject) @:access(openfl.display.BitmapData) @:access(openfl.display3D.Context3D) @:access(openfl.display3D.textures.TextureBase) @:access(flixel.graphics.FlxGraphic) @:access(flixel.graphics.frames.FlxFrame) @:access(openfl.display.OpenGLRenderer) @:access(openfl.geom.ColorTransform)
 class FunkinCamera extends FlxCamera
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  /** Older builds had a separate draw toggle; it maps onto `visible` now. */
+  @:deprecated('Use visible instead.')
+  public var shouldDraw(get, set):Bool;
+
+  function get_shouldDraw():Bool
+    return visible;
+
+  function set_shouldDraw(value:Bool):Bool
+    return visible = value;
+
+  var legacyGrabbed:Array<BitmapData> = [];
+
+  /**
+   * Capture what this camera currently shows into a new bitmap.
+   * `applyFilters` and `isolate` are accepted for compatibility; the camera's filters are always applied.
+   */
+  @:deprecated('Use BitmapDataUtil.drawCameraScreen() instead.')
+  public function grabScreen(applyFilters:Bool, isolate:Bool = false):Null<BitmapData>
+  {
+    var bitmap:BitmapData = new BitmapData(Std.int(Math.max(1, width)), Std.int(Math.max(1, height)), true, 0);
+    funkin.graphics.framebuffer.BitmapDataUtil.drawCameraScreen(bitmap, this);
+    legacyGrabbed.push(bitmap);
+    return bitmap;
+  }
+
+  /** Apply a filter to the most recent `grabScreen()` result. */
+  @:deprecated('Use BitmapDataUtil.applyFilter() instead.')
+  public function applyFilter(filter:openfl.filters.BitmapFilter):Void
+  {
+    if (legacyGrabbed.length == 0)
+    {
+      flixel.FlxG.log.error('grab screen before you can apply a filter!');
+      return;
+    }
+    funkin.graphics.framebuffer.BitmapDataUtil.applyFilter(legacyGrabbed[legacyGrabbed.length - 1], filter);
+  }
+
   /**
    * Whether or not the device supports the OpenGL extension `KHR_blend_equation_advanced`.
    * If `false`, a shader implementation will be used to render certain blend modes.
@@ -288,5 +329,9 @@ class FunkinCamera extends FlxCamera
     _backgroundRenderTexture.destroy();
 
     _cameraTexture.dispose();
+
+    for (bitmap in legacyGrabbed)
+      bitmap.dispose();
+    legacyGrabbed = [];
   }
 }

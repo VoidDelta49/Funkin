@@ -12,6 +12,18 @@ import funkin.util.macro.ClassMacro;
 
 class NoteKindManager
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  @:deprecated('Use listNoteStylesByNoteData() instead.')
+  public static function listNoteStyles(songNoteDatas:Array<SongNoteData>):Array<NoteStyle>
+    return listNoteStylesByNoteData(songNoteDatas);
+
+  @:deprecated('Use registerScriptedNoteKinds() instead.')
+  public static function loadScripts():Void
+    registerScriptedNoteKinds();
+
   /**
    * Every built-in note kind class must be added to this list.
    * Thankfully, with the power of `ClassMacro`, this is done automatically.

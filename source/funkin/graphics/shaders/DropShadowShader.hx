@@ -18,6 +18,14 @@ import openfl.display.BitmapData;
  */
 class DropShadowShader extends FlxShader
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  /** Anti-aliasing was removed from the shader; this value is stored but has no visual effect. */
+  @:deprecated('Drop shadow anti-aliasing was removed.')
+  public var antialiasAmt:Float = 0;
+
   /**
    * The color of the drop shadow.
    */

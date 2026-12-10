@@ -44,12 +44,4 @@ class Referral
     WindowUtil.openURL(fallbackUrl);
     #end
   }
-
-  /**
-   * Opens the merch referral page.
-   */
-  public static function doMerchReferral():Void
-  {
-    doReferral('merch_link', Constants.URL_MERCH_FALLBACK);
-  }
 }

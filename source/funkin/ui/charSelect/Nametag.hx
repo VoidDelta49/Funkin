@@ -10,6 +10,14 @@ import flixel.math.FlxPoint;
 @:nullSafety
 class Nametag extends FlxSprite
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  /** The nametag recenters on `midpoint` every frame (see `getScreenPosition`), so there's nothing to do here. */
+  @:deprecated('The nametag centers itself on midpoint automatically.')
+  public function updatePosition():Void {}
+
   public var midpoint:FlxPoint = FlxPoint.get(1008, 100);
 
   var mosaicShader:MosaicEffect;

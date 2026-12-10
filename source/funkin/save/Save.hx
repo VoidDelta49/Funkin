@@ -24,6 +24,17 @@ import funkin.api.newgrounds.Leaderboards;
 @:nullSafety @:build(funkin.util.macro.SaveMacro.buildSaveProperties())
 class Save implements ConsoleClass
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  /** Mods are tracked by directory now, so this is the same list as `enabledModDirs`. */
+  @:deprecated('Use enabledModDirs instead.')
+  public var enabledModIds(get, never):SaveProperty<Array<String>>;
+
+  function get_enabledModIds():SaveProperty<Array<String>>
+    return enabledModDirs;
+
   public static final SAVE_DATA_VERSION:thx.semver.Version = "2.1.1";
   public static final SAVE_DATA_VERSION_RULE:thx.semver.VersionRule = ">=2.1.0 <2.2.0";
   public static var system:SaveSystem = new SaveSystem();

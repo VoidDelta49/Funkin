@@ -31,6 +31,50 @@ using StringTools;
 
 class SongMenuItem extends FlxSpriteGroup
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  @:deprecated('Use freeplayData instead.')
+  public var songData(get, never):Null<FreeplaySongData>;
+
+  function get_songData():Null<FreeplaySongData>
+    return freeplayData;
+
+  /** The difficulty rating digits ("bignumbers" in the source .fla). */
+  @:deprecated('Renamed; difficulty digits are managed by the capsule.')
+  public var bigNumbers(get, never):Array<CapsuleNumber>;
+
+  function get_bigNumbers():Array<CapsuleNumber>
+    return difficultyNumbers;
+
+  /** The BPM digits ("smallnumbers" in the source .fla). */
+  @:deprecated('Renamed; BPM digits are managed by the capsule.')
+  public var smallNumbers(get, never):Array<CapsuleNumber>;
+
+  function get_smallNumbers():Array<CapsuleNumber>
+    return bpmNumbers;
+
+  /** The week label is a single rendered text sprite now instead of a sprite plus digits. */
+  @:deprecated('Use weekText instead.')
+  public var weekType(get, never):FlxSprite;
+
+  function get_weekType():FlxSprite
+    return weekText;
+
+  @:deprecated('The week label no longer uses digit sprites; this is always empty.')
+  public var weekNumbers(get, never):Array<CapsuleNumber>;
+
+  function get_weekNumbers():Array<CapsuleNumber>
+    return [];
+
+  @:deprecated('Use initPosition() and initData() instead.')
+  public function init(?x:Float, ?y:Float, freeplayData:Null<FreeplaySongData>, ?styleData:FreeplayStyle):Void
+  {
+    initPosition(x ?? this.x, y ?? this.y);
+    initData(freeplayData, styleData);
+  }
+
   public var capsule:FlxSprite;
 
   var pixelIcon:PixelatedIcon;
@@ -44,7 +88,7 @@ class SongMenuItem extends FlxSpriteGroup
   public var selected(default, set):Bool;
   public var forceHighlight(default, set):Bool;
 
-  var songText:CapsuleText;
+  public var songText:CapsuleText;
 
   public var favIconBlurred:FlxSprite;
   public var favIcon:FlxSprite;
@@ -821,6 +865,15 @@ class SongMenuItem extends FlxSpriteGroup
 
 class FreeplayRank extends FlxSprite
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  /** FreeplayRank used to be a group of sprites; it's a single sprite now. */
+  @:deprecated('Use animation.play() instead.')
+  public function playAnimationEach(animName:String, force:Bool = false, reversed:Bool = false, frame:Int = 0):Void
+    animation.play(animName, force, reversed, frame);
+
   public var rank(default, set):Null<ScoringRank> = null;
 
   function set_rank(val:Null<ScoringRank>):Null<ScoringRank>

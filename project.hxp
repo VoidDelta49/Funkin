@@ -53,7 +53,7 @@ class Project extends HXProject
   /**
    * A package name used for identifying the app on various app stores.
    */
-  static final PACKAGE_NAME:String = "me.funkin.fnf";
+  static final PACKAGE_NAME:String = "me.funkin.fnf.lan";
 
   /**
    * The name of the generated executable file.
@@ -110,7 +110,8 @@ class Project extends HXProject
   static final ANDROID_EXTENSIONS:Array<String> = [
     "funkin.extensions.CallbackUtil",
     "funkin.extensions.FNFCExtension",
-    "funkin.extensions.AudioSession"
+    "funkin.extensions.AudioSession",
+    "funkin.extensions.ModPickerExtension"
   ];
 
   /**
@@ -877,7 +878,8 @@ class Project extends HXProject
     FEATURE_LOST_FOCUS_VOLUME.apply(this, isDesktop());
 
     // Newgrounds features
-    FEATURE_NEWGROUNDS.apply(this, true);
+    // Disabled: this build doesn't connect to Newgrounds (no login, medals, leaderboards or cloud saves).
+    FEATURE_NEWGROUNDS.apply(this, false);
     FEATURE_NEWGROUNDS_DEBUG.apply(this, false);
     FEATURE_NEWGROUNDS_TESTING_MEDALS.apply(this, FEATURE_NEWGROUNDS.isEnabled(this) && FEATURE_DEBUG_FUNCTIONS.isEnabled(this));
     FEATURE_NEWGROUNDS_AUTOLOGIN.apply(this, FEATURE_NEWGROUNDS.isEnabled(this) && isWeb());
@@ -1228,6 +1230,12 @@ class Project extends HXProject
         config.push("android.extension", extension);
       }
     }
+
+    // LAN multiplayer: lets the game hold a multicast lock so Wi-Fi doesn't drop discovery broadcasts.
+    config.push("android.permission", "android.permission.ACCESS_WIFI_STATE");
+    config.push("android.permission", "android.permission.CHANGE_WIFI_MULTICAST_STATE");
+    // Needed for the low-latency Wi-Fi lock held during LAN matches.
+    config.push("android.permission", "android.permission.WAKE_LOCK");
   }
 
   function configureIOS()
@@ -1238,15 +1246,18 @@ class Project extends HXProject
     // Grab the stuff from a fake plist and then embbed it into the original to maintain a clear format!
     final documentTypes:String = File.getContent("documentTypes.plist");
 
+    // LAN multiplayer: iOS asks the player before the game can talk to devices on the local network.
+    final localNetworkUsage:String = "<key>NSLocalNetworkUsageDescription</key><string>Used to find and play LAN multiplayer matches with devices on your Wi-Fi.</string>";
+
     @:nullSafety(Off)
     {
       if (config.getArrayString('ios.info-plist-children') != null)
       {
-        config.set('ios.info-plist-children', config.getArrayString('ios.info-plist-children').concat([documentTypes]));
+        config.set('ios.info-plist-children', config.getArrayString('ios.info-plist-children').concat([documentTypes, localNetworkUsage]));
       }
       else
       {
-        config.set('ios.info-plist-children', [documentTypes]);
+        config.set('ios.info-plist-children', [documentTypes, localNetworkUsage]);
       }
     }
   }

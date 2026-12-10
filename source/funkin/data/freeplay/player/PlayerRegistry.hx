@@ -8,6 +8,18 @@ import funkin.data.DefaultRegistryImpl;
 @:nullSafety
 class PlayerRegistry extends BaseRegistry<PlayableCharacter, PlayerData, PlayerEntryParams> implements ISingleton implements DefaultRegistryImpl
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  @:deprecated('Use listBaseGameEntryIds() instead.')
+  public function listBaseGamePlayerIds():Array<String>
+    return listBaseGameEntryIds();
+
+  @:deprecated('Use listModdedEntryIds() instead.')
+  public function listModdedPlayerIds():Array<String>
+    return listModdedEntryIds();
+
   /**
    * The current version string for the stage data format.
    * Handle breaking changes by incrementing this value

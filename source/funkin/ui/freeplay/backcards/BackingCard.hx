@@ -245,7 +245,16 @@ class BackingCard extends FlxSpriteGroup implements IBPMSyncedScriptedClass impl
     cardGlow.visible = false;
 
     add(cardGlow);
+
+    // Backwards compatibility: cards scripted for 0.5.x - 0.6.x did their setup by overriding `init()`.
+    init();
   }
+
+  /**
+   * Legacy setup hook (0.5.x - 0.6.x). The base setup moved into `onCreate`, so this does nothing here.
+   * It's still called at the end of `onCreate` so older scripted cards that override it keep their custom setup.
+   */
+  public function init():Void {}
 
   public function onDestroy(event:ScriptEvent):Void
   {

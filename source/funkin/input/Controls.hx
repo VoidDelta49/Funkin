@@ -14,6 +14,54 @@ import flixel.math.FlxPoint;
  */
 class Controls extends FlxActionSet
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  @:deprecated('Gamepad-only UI checks were removed in 0.8.0.')
+  public var UI_UP_GAMEPAD(get, never):Bool;
+
+  inline function get_UI_UP_GAMEPAD():Bool
+    return _ui_up.checkPressedGamepad();
+
+  @:deprecated('Gamepad-only UI checks were removed in 0.8.0.')
+  public var UI_LEFT_GAMEPAD(get, never):Bool;
+
+  inline function get_UI_LEFT_GAMEPAD():Bool
+    return _ui_left.checkPressedGamepad();
+
+  @:deprecated('Gamepad-only UI checks were removed in 0.8.0.')
+  public var UI_RIGHT_GAMEPAD(get, never):Bool;
+
+  inline function get_UI_RIGHT_GAMEPAD():Bool
+    return _ui_right.checkPressedGamepad();
+
+  @:deprecated('Gamepad-only UI checks were removed in 0.8.0.')
+  public var UI_DOWN_GAMEPAD(get, never):Bool;
+
+  inline function get_UI_DOWN_GAMEPAD():Bool
+    return _ui_down.checkPressedGamepad();
+
+  @:deprecated('Use gamepadsAdded instead.')
+  public function getGamepads():Array<flixel.input.gamepad.FlxGamepad>
+    return [for (id in gamepadsAdded) FlxG.gamepads.getByID(id)];
+
+  @:deprecated('Use gamepadsAdded instead.')
+  public function getGamepadIds():Array<Int>
+    return gamepadsAdded;
+
+  @:deprecated('Use setKeyboardScheme(None) or removeGamepad(id) instead.')
+  public function removeDevice(device:Device):Void
+  {
+    switch (device)
+    {
+      case Keys:
+        setKeyboardScheme(None);
+      case Gamepad(id):
+        removeGamepad(id);
+    }
+  }
+
   /*
    * A list of actions that a player would invoke via some input device.
    * Uses FlxActions to funnel various inputs to a single action.

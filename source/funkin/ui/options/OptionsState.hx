@@ -53,6 +53,11 @@ class OptionsState extends MusicBeatState
   {
     instance = this;
 
+    #if (sys && FEATURE_POLYMOD_MODS)
+    // A mod installed somewhere a reload wasn't safe (e.g. during gameplay) gets loaded here.
+    funkin.modding.ModInstallFlow.applyPendingReload();
+    #end
+
     persistentUpdate = true;
 
     drumsBG = FunkinSound.load(Paths.music('offsetsLoop/drumsLoop'), 0, true, false, false, false);
@@ -217,6 +222,18 @@ class OptionsMenu extends Page<OptionsMenuPageName>
     {
       funkin.external.android.DataFolderUtil.openDataFolder();
     });
+    #end
+    #if (sys && FEATURE_POLYMOD_MODS)
+    createItem('INSTALL MOD', function()
+    {
+      funkin.modding.ModInstallFlow.browseForModArchive();
+    });
+    #if desktop
+    createItem('INSTALL MOD FOLDER', function()
+    {
+      funkin.modding.ModInstallFlow.browseForModFolder();
+    });
+    #end
     #end
     #if FEATURE_NEWGROUNDS
     if (NewgroundsClient.instance.isLoggedIn())

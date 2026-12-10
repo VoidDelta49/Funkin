@@ -18,6 +18,18 @@ using funkin.data.song.migrator.SongDataMigrator;
 @:nullSafety
 class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> implements ISingleton implements DefaultRegistryImpl
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  @:deprecated('Use listBaseGameEntryIds() instead.')
+  public function listBaseGameSongIds():Array<String>
+    return listBaseGameEntryIds();
+
+  @:deprecated('Use listModdedEntryIds() instead.')
+  public function listModdedSongIds():Array<String>
+    return listModdedEntryIds();
+
   /**
    * The current version string for the stage data format.
    * Handle breaking changes by incrementing this value
@@ -228,6 +240,11 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
     {
       return parseEntryMetadata_v2_0_0(id, variation);
     }
+    else if (VersionUtil.isSameMajorVersion(version, SONG_METADATA_VERSION_RULE))
+    {
+      log(' WARNING '.warning() + ' Metadata entry ${id}:${variation} has version ${version}, expected ${SONG_METADATA_VERSION_RULE}. Attempting best-effort load.');
+      return parseEntryMetadata(id, variation);
+    }
     else
     {
       throw '[${registryId}] Metadata entry ${id}:${variation} does not support migration to version ${SONG_METADATA_VERSION_RULE}.';
@@ -249,6 +266,11 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
     else if (VersionUtil.validateVersion(version, '2.0.x'))
     {
       return parseEntryMetadataRaw_v2_0_0(contents, fileName);
+    }
+    else if (VersionUtil.isSameMajorVersion(version, SONG_METADATA_VERSION_RULE))
+    {
+      log(' WARNING '.warning() + ' Metadata entry "${fileName}" has version ${version}, expected ${SONG_METADATA_VERSION_RULE}. Attempting best-effort load.');
+      return parseEntryMetadataRaw(contents, fileName, variation);
     }
     else
     {
@@ -374,6 +396,11 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
     {
       return parseMusicData(id, variation);
     }
+    else if (VersionUtil.isSameMajorVersion(version, SONG_MUSIC_DATA_VERSION_RULE))
+    {
+      log(' WARNING '.warning() + ' Music data ${id}:${variation} has version ${version}, expected ${SONG_MUSIC_DATA_VERSION_RULE}. Attempting best-effort load.');
+      return parseMusicData(id, variation);
+    }
     else
     {
       throw '[${registryId}] Chart entry ${id}:${variation} does not support migration to version ${SONG_MUSIC_DATA_VERSION_RULE}.';
@@ -385,6 +412,11 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
     // If a version rule is not specified, do not check against it.
     if (SONG_MUSIC_DATA_VERSION_RULE == null || VersionUtil.validateVersion(version, SONG_MUSIC_DATA_VERSION_RULE))
     {
+      return parseMusicDataRaw(contents, fileName);
+    }
+    else if (VersionUtil.isSameMajorVersion(version, SONG_MUSIC_DATA_VERSION_RULE))
+    {
+      log(' WARNING '.warning() + ' Music data "${fileName}" has version ${version}, expected ${SONG_MUSIC_DATA_VERSION_RULE}. Attempting best-effort load.');
       return parseMusicDataRaw(contents, fileName);
     }
     else
@@ -441,6 +473,11 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
     {
       return parseEntryChartData(id, variation);
     }
+    else if (VersionUtil.isSameMajorVersion(version, SONG_CHART_DATA_VERSION_RULE))
+    {
+      log(' WARNING '.warning() + ' Chart entry ${id}:${variation} has version ${version}, expected ${SONG_CHART_DATA_VERSION_RULE}. Attempting best-effort load.');
+      return parseEntryChartData(id, variation);
+    }
     else
     {
       throw '[${registryId}] Chart entry ${id}:${variation} does not support migration to version ${SONG_CHART_DATA_VERSION_RULE}.';
@@ -453,6 +490,11 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
     // If a version rule is not specified, do not check against it.
     if (SONG_CHART_DATA_VERSION_RULE == null || VersionUtil.validateVersion(version, SONG_CHART_DATA_VERSION_RULE))
     {
+      return parseEntryChartDataRaw(contents, fileName, variation);
+    }
+    else if (VersionUtil.isSameMajorVersion(version, SONG_CHART_DATA_VERSION_RULE))
+    {
+      log(' WARNING '.warning() + ' Chart entry "${fileName}" has version ${version}, expected ${SONG_CHART_DATA_VERSION_RULE}. Attempting best-effort load.');
       return parseEntryChartDataRaw(contents, fileName, variation);
     }
     else

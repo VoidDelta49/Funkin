@@ -19,6 +19,23 @@ import funkin.audio.FunkinSound;
 
 class LetterSort extends FlxSpriteGroup
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  /**
+   * Letter input follows Freeplay's `uiStateMachine` now. Reading this tells you whether Freeplay accepts input;
+   * setting it is ignored, since disabling only the letter row is no longer supported.
+   */
+  @:deprecated('Use instance.uiStateMachine.canInteract() instead.')
+  public var inputEnabled(get, set):Bool;
+
+  function get_inputEnabled():Bool
+    return instance?.uiStateMachine?.canInteract() ?? true;
+
+  function set_inputEnabled(value:Bool):Bool
+    return value;
+
   public var letters:Array<FreeplayLetter> = [];
   public var letterHitboxes:Array<FlxObject> = [];
 

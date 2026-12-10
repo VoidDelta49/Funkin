@@ -77,6 +77,44 @@ import funkin.mobile.input.ControlsHandler;
 @:nullSafety
 class FreeplayState extends MusicBeatSubState
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  /** Older builds tracked a `busy` flag; input locking goes through `uiStateMachine` now. */
+  @:deprecated('Use uiStateMachine.canInteract() instead.')
+  public var busy(get, set):Bool;
+
+  function get_busy():Bool
+    return !uiStateMachine.canInteract();
+
+  function set_busy(value:Bool):Bool
+  {
+    uiStateMachine.transition(value ? Disabled : Idle);
+    return value;
+  }
+
+  @:deprecated('The score display is managed by FreeplayState now.')
+  public var fp(get, never):FreeplayScore;
+
+  function get_fp():FreeplayScore
+    return fpScoreDisplay;
+
+  /** The right-hand background image (called `bgDad` in 0.5.x). */
+  @:deprecated('Use backingImage instead.')
+  public var bgDad(get, never):FunkinSprite;
+
+  function get_bgDad():FunkinSprite
+    return backingImage;
+
+  @:deprecated('Use controls instead.')
+  public function getControls():Controls
+    return controls;
+
+  @:deprecated('Use cleanupInstSelectMenu() instead.')
+  public function cleanupCapsuleOptionsMenu():Void
+    cleanupInstSelectMenu();
+
   //
   // Params
   //
@@ -1251,8 +1289,10 @@ class FreeplayState extends MusicBeatSubState
     FlxTween.tween(capsuleToRank.targetPos, {x: originalPos.x, y: originalPos.y}, 0.5, {ease: FlxEase.expoOut});
     new FlxTimer().start(0.5, _ ->
     {
-      // Capsule slam vibration.
-      HapticUtil.vibrate(Constants.DEFAULT_VIBRATION_PERIOD, Constants.DEFAULT_VIBRATION_DURATION, Constants.MAX_VIBRATION_AMPLITUDE);
+      // Capsule slam vibration: a thud that dies away on phones with rich haptics.
+      if (HapticUtil.richHapticsAvailable) HapticUtil.ramp(Constants.MAX_VIBRATION_AMPLITUDE, 0, 0.3, 0.15);
+      else
+        HapticUtil.vibrate(Constants.DEFAULT_VIBRATION_PERIOD, Constants.DEFAULT_VIBRATION_DURATION, Constants.MAX_VIBRATION_AMPLITUDE);
 
       funnyCam.shake(0.0045, 0.35);
 
@@ -2787,7 +2827,10 @@ class FreeplayState extends MusicBeatSubState
 
           // A single vibration.
           default:
-            HapticUtil.vibrate(Constants.DEFAULT_VIBRATION_PERIOD, Constants.DEFAULT_VIBRATION_DURATION * 5, (Constants.MAX_VIBRATION_AMPLITUDE / 3) * 2.5);
+            // A rising build-up into the song on phones with rich haptics.
+            if (HapticUtil.richHapticsAvailable) HapticUtil.ramp(0.3, Constants.MAX_VIBRATION_AMPLITUDE, Constants.DEFAULT_VIBRATION_DURATION * 5, 0.4);
+            else
+              HapticUtil.vibrate(Constants.DEFAULT_VIBRATION_PERIOD, Constants.DEFAULT_VIBRATION_DURATION * 5, (Constants.MAX_VIBRATION_AMPLITUDE / 3) * 2.5);
         }
       });
     }
@@ -2806,6 +2849,28 @@ class FreeplayState extends MusicBeatSubState
       funnyCam.fade(FlxColor.BLACK, 0.2, false, function()
       {
         Paths.setCurrentLevel(cap?.freeplayData?.levelId);
+
+        #if sys
+        // When hosting a LAN match, picking a song starts it for both players.
+        var session = funkin.net.NetSession.instance;
+        if (session.isHost && session.connected)
+        {
+          var versusParams:funkin.play.PlayState.PlayStateParams = {
+            targetSong: targetSong,
+            targetDifficulty: currentDifficulty,
+            targetVariation: currentVariation,
+            targetInstrumental: targetInstId,
+            practiceMode: false,
+            minimalMode: false,
+            botPlayMode: false,
+            multiplayer: true
+          };
+          funkin.net.MultiplayerFlow.hostStartSong(versusParams, cap?.freeplayData?.levelId);
+          LoadingState.loadPlayState(versusParams, true);
+          return;
+        }
+        #end
+
         LoadingState.loadPlayState({
           targetSong: targetSong,
           targetDifficulty: currentDifficulty,
@@ -3161,7 +3226,7 @@ class DifficultySelector extends FlxSprite
   var uiStateMachine:UIStateMachine;
   var whiteShader:PureColor;
   #if FEATURE_TOUCH_CONTROLS
-  var pressed:Bool = false;
+  public var pressed:Bool = false;
   #end
 
   public function new(x:Float, y:Float, flipped:Bool, controls:Controls, ?styleData:FreeplayStyle, uiStateMachine:UIStateMachine)
@@ -3273,6 +3338,42 @@ enum abstract FilterType(String)
 @:nullSafety
 class FreeplaySongData
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  // 0.5.0 stored these as plain fields; they're derived from `data` and the remembered character/difficulty now.
+
+  @:deprecated('Use fullSongName instead.')
+  public var songName(get, never):String;
+
+  function get_songName():String
+    return fullSongName;
+
+  @:deprecated('Use data.listDifficulties() instead.')
+  public var songDifficulties(get, never):Array<String>;
+
+  function get_songDifficulties():Array<String>
+  {
+    var variations:Array<String> = data.getVariationsByCharacterId(FreeplayState.rememberedCharacterId);
+    return data.listDifficulties(null, variations);
+  }
+
+  @:deprecated('Use data.getAlbumId() instead.')
+  public var albumId(get, never):Null<String>;
+
+  function get_albumId():Null<String>
+    return data.getAlbumId(FreeplayState.rememberedDifficulty, curVariation);
+
+  @:deprecated('Use FreeplayState.rememberedDifficulty instead.')
+  public var currentDifficulty(get, set):String;
+
+  function get_currentDifficulty():String
+    return FreeplayState.rememberedDifficulty;
+
+  function set_currentDifficulty(value:String):String
+    return FreeplayState.rememberedDifficulty = value;
+
   /**
    * We used to have a billion fields, but this SongMetadata variable should be all we need
    * to be able to get most information about an available song.
@@ -3314,7 +3415,7 @@ class FreeplaySongData
   }
 
   var _levelId:String;
-  final songId:String;
+  public final songId:String;
 
   /**
    * The start time of this song's preview in Freeplay (in range 0 - 1)

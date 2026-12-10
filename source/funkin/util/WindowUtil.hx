@@ -10,6 +10,23 @@ using StringTools;
 @:nullSafety
 class WindowUtil
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  /** The Windows yes/no question box was removed; this shows a plain message box instead (it never returned an answer). */
+  @:deprecated('Use showInformation() instead.')
+  public static function showQuestion(name:String, desc:String):Void
+    showInformation(name, desc);
+
+  /** Window theming is handled by the game now; kept as a no-op. */
+  @:deprecated('Window dark mode is handled by the game.')
+  public static function setDarkMode(window:lime.ui.Window, value:Bool):Void {}
+
+  /** The crash handler is managed by the game now; kept as a no-op. */
+  @:deprecated('The crash handler is managed by the game.')
+  public static function disableCrashHandler():Void {}
+
   /**
    * A regex to match valid URLs.
    */

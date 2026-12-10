@@ -102,6 +102,11 @@ class InitState extends FlxState
       #if FEATURE_HAPTICS
       // Setup Haptic feedback
       extension.haptics.Haptic.initialize();
+
+      #if android
+      // Detect Xiaomi MiHaptic / Android rich haptics.
+      funkin.external.android.RichHaptics.initialize();
+      #end
       #end
 
       #if FEATURE_MOBILE_ADVERTISEMENTS
@@ -132,6 +137,11 @@ class InitState extends FlxState
       #if android
       // Setup Callback util.
       funkin.external.android.CallbackUtil.init();
+      #end
+
+      #if (sys && desktop && FEATURE_POLYMOD_MODS)
+      // Install mods by dropping a .zip or folder onto the game window.
+      funkin.modding.ModInstallFlow.initDragAndDrop();
       #end
 
       #if ios

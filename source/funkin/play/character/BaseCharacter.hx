@@ -390,8 +390,11 @@ class BaseCharacter extends Bopper
   {
     super.onUpdate(event);
 
+    // In multiplayer, Boyfriend may be the other player, so local keys don't move him.
+    var remoteBoyfriend:Bool = PlayState.instance?.multiplayer?.localIsOpponent ?? false;
+
     // Reset hold timer for each note pressed.
-    if (justPressedNote() && this.characterType == BF)
+    if (!remoteBoyfriend && justPressedNote() && this.characterType == BF)
     {
       holdTimer = 0;
     }
@@ -437,7 +440,8 @@ class BaseCharacter extends Bopper
 
       // Without this check here, the player character would only play the `sing` animation
       // for one beat, as opposed to holding it as long as the player is holding the button.
-      var shouldStopSinging:Bool = (this.characterType == BF) ? !isHoldingNote() : true;
+      var bfHolding:Bool = remoteBoyfriend ? (PlayState.instance?.multiplayer?.isRemoteHolding() ?? false) : isHoldingNote();
+      var shouldStopSinging:Bool = (this.characterType == BF) ? !bfHolding : true;
 
       FlxG.watch.addQuick('singTimeSec-${characterId}', singTimeSec);
       if (holdTimer > singTimeSec && shouldStopSinging)

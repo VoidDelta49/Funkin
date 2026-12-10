@@ -12,6 +12,19 @@ import funkin.util.SwipeUtil;
  */
 class EnumPreferenceItem<T> extends TextMenuItem
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  @:deprecated('Use currentKey instead.')
+  public var currentValue(get, set):String;
+
+  function get_currentValue():String
+    return currentKey;
+
+  function set_currentValue(value:String):String
+    return currentKey = value;
+
   function controls():Controls
   {
     return PlayerSettings.player1.controls;

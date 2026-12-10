@@ -16,6 +16,17 @@ import funkin.data.dialogue.SpeakerRegistry;
  */
 class Speaker extends FlxSprite implements IDialogueScriptedClass implements IRegistryEntry<SpeakerData>
 {
+  // ===== Legacy mod API (backwards compatibility) =====
+  // Members removed or renamed since 0.5.0, kept so scripts written for older game versions still run.
+  // See `PolymodHandler.buildLegacyImportAliases()` for class-level aliases.
+
+  @:deprecated('Use animation.curAnim.name instead.')
+  public function getCurrentAnimation():String
+  {
+    if (this.animation == null || this.animation.curAnim == null) return '';
+    return this.animation.curAnim.name;
+  }
+
   /**
    * A readable name for this speaker.
    */
